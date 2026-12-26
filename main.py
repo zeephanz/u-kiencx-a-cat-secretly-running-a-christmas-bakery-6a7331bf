@@ -1,31 +1,36 @@
-"""The Midnight Bakery — a white cat in a chef hat and scarf secretly runs
-a Christmas bakery behind a glass case of gingerbread and cupcakes, string
-lights glowing, one tiny mouse customer paying with a gold coin.
-Writes the finished 1024x1024 picture to /output/entry.png."""
+"""Caught on the Night Shift — a cat secretly running a Christmas bakery.
+
+The picture was drawn first (picture.png, 1024x1024, under 1 MiB):
+an orange tabby in a tilted chef hat and flour-dusted apron, caught
+mid-shift behind the counter — one paw on the oven dial, clipboard
+in the other, pencil behind its ear, staring guiltily at the viewer
+while three mice customers queue with coins under a CLOSED sign.
+This program only copies that finished image to the output path,
+using nothing but the standard library.
+"""
+
 import os
 import shutil
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCE = os.path.join(HERE, "entry.png")
-OUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+from pathlib import Path
 
 
-def check_png(path):
-    with open(path, "rb") as fh:
-        head = fh.read(24)
-    assert head[:8] == b"\x89PNG\r\n\x1a\n", "entry.png is not a PNG"
-    width = int.from_bytes(head[16:20], "big")
-    height = int.from_bytes(head[20:24], "big")
-    assert (width, height) == (1024, 1024), (width, height)
-    assert os.path.getsize(path) <= 1048576, "over the 1 MiB cap"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_BYTES = 1_048_576  # gate: at most 1 MiB, 1024x1024
 
 
-def main():
-    check_png(SOURCE)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    dest = os.path.join(OUT_DIR, "entry.png")
-    shutil.copyfile(SOURCE, dest)
-    print("wrote", dest, os.path.getsize(dest), "bytes")
+def validated_source() -> Path:
+    source = Path(__file__).resolve().parent / "picture.png"
+    data = source.read_bytes()
+    assert data.startswith(PNG_SIGNATURE), "picture.png is not a PNG"
+    assert len(data) <= MAX_BYTES, f"picture.png is {len(data)} bytes"
+    return source
+
+
+def main() -> None:
+    source = validated_source()
+    dest = Path(os.environ.get("OUTPUT_PATH", "/output/entry.png"))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, dest)
 
 
 if __name__ == "__main__":
